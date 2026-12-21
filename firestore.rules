@@ -1,0 +1,319 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'ayanborgi444@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && ownerId is string && ownerId == request.auth.uid;
+    }
+
+    function isValidUid(uid) {
+      return uid is string && uid.size() >= 1 && uid.size() <= 128 && uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // ---- Validation Blueprints (called on BOTH create & update; never reference resource) ----
+    function isValidGesture(data) {
+      return data.keys().hasAll(['name', 'category', 'description', 'isDynamic', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'description', 'isDynamic', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 64
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.description is string && data.description.size() <= 500
+        && data.isDynamic is bool
+        && data.isPublic is bool
+        && isValidUid(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSample(data) {
+      return data.keys().hasAll([
+          'gestureName', 'category', 'sourceType', 'groupId', 'frameCount',
+          'isValid', 'encoding', 'encodedLandmarks', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'gestureName', 'category', 'sourceType', 'groupId', 'frameCount',
+          'isValid', 'encoding', 'encodedLandmarks', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.gestureName is string && data.gestureName.size() >= 1 && data.gestureName.size() <= 64
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.sourceType in ['webcam_static', 'webcam_sequence', 'uploaded_image', 'uploaded_video', 'csv_import']
+        && data.groupId is string && data.groupId.size() >= 1 && data.groupId.size() <= 128
+        && data.frameCount is number && data.frameCount >= 1 && data.frameCount <= 300
+        && data.isValid is bool
+        && data.encoding in ['f32_gz_b64_v1', 'compact_b64_v1']
+        && data.encodedLandmarks is string && data.encodedLandmarks.size() >= 1 && data.encodedLandmarks.size() <= 200000
+        && data.isPublic is bool
+        && isValidUid(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModel(data) {
+      return data.keys().hasAll([
+          'version', 'algorithm', 'classes', 'trainAccuracy', 'valAccuracy', 'testAccuracy',
+          'precisionScore', 'recallScore', 'f1Score', 'inferenceLatencyMs', 'encodedMetrics',
+          'chunkCount', 'artifactEncoding', 'isActive', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'version', 'algorithm', 'classes', 'trainAccuracy', 'valAccuracy', 'testAccuracy',
+          'precisionScore', 'recallScore', 'f1Score', 'inferenceLatencyMs', 'encodedMetrics',
+          'chunkCount', 'artifactEncoding', 'isActive', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 80
+        && data.algorithm in ['random_forest', 'svm', 'knn', 'ensemble_voting', 'lstm_sequence']
+        && data.classes is list && data.classes.size() >= 1 && data.classes.size() <= 120 && data.classes[0] is string
+        && data.trainAccuracy is number && data.trainAccuracy >= 0 && data.trainAccuracy <= 1
+        && data.valAccuracy is number && data.valAccuracy >= 0 && data.valAccuracy <= 1
+        && data.testAccuracy is number && data.testAccuracy >= 0 && data.testAccuracy <= 1
+        && data.precisionScore is number && data.precisionScore >= 0 && data.precisionScore <= 1
+        && data.recallScore is number && data.recallScore >= 0 && data.recallScore <= 1
+        && data.f1Score is number && data.f1Score >= 0 && data.f1Score <= 1
+        && data.inferenceLatencyMs is number && data.inferenceLatencyMs >= 0 && data.inferenceLatencyMs <= 60000
+        && data.encodedMetrics is string && data.encodedMetrics.size() <= 200000
+        && data.chunkCount is number && data.chunkCount >= 1 && data.chunkCount <= 30
+        && data.artifactEncoding in ['gz_b64_v1', 'raw_b64_v1']
+        && data.isActive is bool
+        && data.isPublic is bool
+        && isValidUid(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidModelChunk(data, parentModelId) {
+      return data.keys().hasAll(['modelId', 'chunkIndex', 'data', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['modelId', 'chunkIndex', 'data', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.modelId is string && data.modelId == parentModelId && isValidId(data.modelId)
+        && data.chunkIndex is number && data.chunkIndex >= 0 && data.chunkIndex <= 30
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 400000
+        && data.isPublic is bool
+        && isValidUid(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSetting(data) {
+      return data.keys().hasAll(['key', 'value', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['key', 'value', 'isPublic', 'ownerId', 'createdAt', 'updatedAt'])
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 64
+        && data.value is string && data.value.size() <= 500
+        && data.isPublic is bool
+        && isValidUid(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Admins Registry (Server / Console Managed Only) ----
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser() && (uid == request.auth.uid || request.auth.token.email == 'ayanborgi444@gmail.com');
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // ---- Gestures Vocabulary (Non-PII Shared ISL Library) ----
+    match /gestures/{gestureId} {
+      allow get: if isValidId(gestureId) && (existing().isPublic == true || isOwner(existing().ownerId) || isAdmin());
+      allow list: if existing().isPublic == true || isOwner(existing().ownerId) || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(gestureId)
+        && isValidGesture(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(gestureId)
+        && isValidGesture(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().ownerId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'description', 'isDynamic', 'isPublic', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(gestureId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---- Collected Hand Landmark Samples (Non-PII, Compressed Binary Encoded) ----
+    match /samples/{sampleId} {
+      allow get: if isValidId(sampleId) && (existing().isPublic == true || isOwner(existing().ownerId) || isAdmin());
+      allow list: if existing().isPublic == true || isOwner(existing().ownerId) || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(sampleId)
+        && isValidSample(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(sampleId)
+        && isValidSample(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().ownerId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['gestureName', 'category', 'isValid', 'isPublic', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(sampleId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // ---- Trained Models Metadata (Non-PII) ----
+    match /models/{modelId} {
+      allow get: if isValidId(modelId) && (existing().isPublic == true || isOwner(existing().ownerId) || isAdmin());
+      allow list: if existing().isPublic == true || isOwner(existing().ownerId) || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(modelId)
+        && isValidModel(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(modelId)
+        && isValidModel(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().version == existing().version
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().ownerId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'isPublic', 'updatedAt'])
+          )
+          || (
+            isOwner(existing().ownerId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'trainAccuracy', 'valAccuracy', 'testAccuracy', 'precisionScore',
+              'recallScore', 'f1Score', 'inferenceLatencyMs', 'encodedMetrics', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(modelId) && (isOwner(existing().ownerId) || isAdmin());
+
+      // ---- Master Gate: Model Artifact Chunks ----
+      match /chunks/{chunkId} {
+        allow get: if isValidId(modelId) && isValidId(chunkId)
+          && (
+            existing().isPublic == true
+            || isOwner(existing().ownerId)
+            || isAdmin()
+          );
+        allow list: if isValidId(modelId)
+          && (
+            existing().isPublic == true
+            || isOwner(existing().ownerId)
+            || isAdmin()
+          );
+
+        allow create: if isVerifiedUser()
+          && isValidId(modelId)
+          && isValidId(chunkId)
+          && isValidModelChunk(incoming(), modelId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/models/$(modelId))
+          && (
+            get(/databases/$(database)/documents/models/$(modelId)).data.ownerId == request.auth.uid
+            || isAdmin()
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidId(modelId)
+          && isValidId(chunkId)
+          && isValidModelChunk(incoming(), modelId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/models/$(modelId))
+          && (
+            isAdmin()
+            || (
+              isOwner(existing().ownerId)
+              && get(/databases/$(database)/documents/models/$(modelId)).data.ownerId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['isPublic', 'data', 'updatedAt'])
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(modelId)
+          && isValidId(chunkId)
+          && (isOwner(existing().ownerId) || isAdmin());
+      }
+    }
+
+    // ---- Shared Workspace Settings (Non-PII) ----
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (existing().isPublic == true || isOwner(existing().ownerId) || isAdmin());
+      allow list: if existing().isPublic == true || isOwner(existing().ownerId) || isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(settingId)
+        && isValidSetting(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(settingId)
+        && isValidSetting(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().key == existing().key
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(existing().ownerId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['value', 'isPublic', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(settingId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}

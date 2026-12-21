@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "Gesture": {
+      "title": "Gesture",
+      "description": "Shared Indian Sign Language (ISL) gesture vocabulary entry (no PII).",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Unique display name of the ISL gesture."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Category label such as Fruits, Vegetables, Common Words, or Custom."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional description of how the gesture is performed."
+        },
+        "isDynamic": {
+          "type": "boolean",
+          "description": "True if the gesture involves motion across multiple frames."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether this gesture is readable across shared links."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the gesture was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the gesture was last updated."
+        }
+      },
+      "required": ["name", "category", "description", "isDynamic", "isPublic", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Sample": {
+      "title": "Sample",
+      "description": "Compact gzip-compressed Float32 hand landmark sample (no raw images/videos or PII).",
+      "type": "object",
+      "properties": {
+        "gestureName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Associated ISL gesture label."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Category label for the sample."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["webcam_static", "webcam_sequence", "uploaded_image", "uploaded_video", "csv_import"],
+          "description": "Origin of the landmark sample."
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Recording session group ID used for leakage-free splitting."
+        },
+        "frameCount": {
+          "type": "number",
+          "description": "Number of landmark frames contained in the sample (1-300)."
+        },
+        "isValid": {
+          "type": "boolean",
+          "description": "Whether the sample passed landmark validation."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": ["f32_gz_b64_v1", "compact_b64_v1"],
+          "description": "Binary compression format for encodedLandmarks."
+        },
+        "encodedLandmarks": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200000,
+          "description": "Base64-encoded compressed 21-point hand landmark payload."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether this sample is readable across shared links."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who saved this sample."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sample was saved."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the sample was last updated."
+        }
+      },
+      "required": [
+        "gestureName",
+        "category",
+        "sourceType",
+        "groupId",
+        "frameCount",
+        "isValid",
+        "encoding",
+        "encodedLandmarks",
+        "isPublic",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Model": {
+      "title": "Model",
+      "description": "Metadata and evaluation metrics for a trained ISL classifier (artifact stored in chunk subcollection).",
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Unique version identifier such as v1.0-ensemble_voting."
+        },
+        "algorithm": {
+          "type": "string",
+          "enum": ["random_forest", "svm", "knn", "ensemble_voting", "lstm_sequence"],
+          "description": "Classifier algorithm family."
+        },
+        "classes": {
+          "type": "array",
+          "description": "Ordered list of gesture class labels supported by this model (max 120)."
+        },
+        "trainAccuracy": { "type": "number" },
+        "valAccuracy": { "type": "number" },
+        "testAccuracy": { "type": "number" },
+        "precisionScore": { "type": "number" },
+        "recallScore": { "type": "number" },
+        "f1Score": { "type": "number" },
+        "inferenceLatencyMs": { "type": "number" },
+        "encodedMetrics": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Base64 gzipped evaluation details (confusion matrix, per-class metrics, epoch history, split counts)."
+        },
+        "chunkCount": {
+          "type": "number",
+          "description": "Number of ordered chunks in models/{modelId}/chunks."
+        },
+        "artifactEncoding": {
+          "type": "string",
+          "enum": ["gz_b64_v1", "raw_b64_v1"]
+        },
+        "isActive": { "type": "boolean" },
+        "isPublic": { "type": "boolean" },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "version",
+        "algorithm",
+        "classes",
+        "trainAccuracy",
+        "valAccuracy",
+        "testAccuracy",
+        "precisionScore",
+        "recallScore",
+        "f1Score",
+        "inferenceLatencyMs",
+        "encodedMetrics",
+        "chunkCount",
+        "artifactEncoding",
+        "isActive",
+        "isPublic",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ModelChunk": {
+      "title": "ModelChunk",
+      "description": "Ordered binary-encoded chunk of a trained ML model artifact (<= 400 KB each).",
+      "type": "object",
+      "properties": {
+        "modelId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": { "type": "number" },
+        "data": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400000
+        },
+        "isPublic": { "type": "boolean" },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["modelId", "chunkIndex", "data", "isPublic", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Setting": {
+      "title": "Setting",
+      "description": "Persisted workspace recognition setting.",
+      "type": "object",
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isPublic": { "type": "boolean" },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "value", "isPublic", "ownerId", "createdAt", "updatedAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Server-managed administrator role flag document.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/gestures/{gestureId}": {
+      "schema": { "$ref": "#/entities/Gesture" },
+      "description": "Shared ISL gesture vocabulary definitions."
+    },
+    "/samples/{sampleId}": {
+      "schema": { "$ref": "#/entities/Sample" },
+      "description": "Compressed hand-landmark samples collected via webcam or dataset import."
+    },
+    "/models/{modelId}": {
+      "schema": { "$ref": "#/entities/Model" },
+      "description": "Trained model metadata, evaluation metrics, and active model flag."
+    },
+    "/models/{modelId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/ModelChunk" },
+      "description": "Ordered compressed chunks containing the serialized ML model weights."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/Setting" },
+      "description": "Persisted workspace configuration values."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Read-only admin registry managed externally."
+    }
+  }
+}

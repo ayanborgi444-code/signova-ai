@@ -1,0 +1,11 @@
+{
+  "name": "SIGNOVA AI",
+  "description": "AI-Based Indian Sign Language Recognition Using Machine Learning, real-time MediaPipe hand landmark extraction, dynamic model training, and market conversation mode.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
